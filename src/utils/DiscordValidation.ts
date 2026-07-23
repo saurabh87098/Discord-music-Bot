@@ -440,3 +440,49 @@ export async function safeDeferReply(
     throw err;
   }
 }
+
+/**
+ * Safely send a response or edit to a ChatInputCommandInteraction regardless of state.
+ * Prevents InteractionNotReplied, 40060 (already acknowledged), and 10062 (expired) errors.
+ */
+export async function safeReplyOrEdit(
+  interaction: ChatInputCommandInteraction,
+  options: any,
+): Promise<boolean> {
+  try {
+    if (interaction.replied) {
+      await interaction.followUp({ ...options, ephemeral: options.ephemeral ?? true });
+      return true;
+    }
+
+    if (interaction.deferred) {
+      await interaction.editReply(options);
+      return true;
+    }
+
+    // Try editReply first in case Discord API marked it deferred on server side
+    try {
+      await interaction.editReply(options);
+      return true;
+    } catch (editErr: any) {
+      if (editErr?.code === 'InteractionNotReplied' || editErr?.name === 'DiscordjsError') {
+        await interaction.reply({ ...options, ephemeral: options.ephemeral ?? true });
+        return true;
+      }
+      // If editReply failed with 40060 or 10062, attempt followUp
+      await interaction.followUp({ ...options, ephemeral: options.ephemeral ?? true });
+      return true;
+    }
+  } catch (err: any) {
+    const code = err?.code ?? err?.status;
+    if (code === 40060 || code === 10062) {
+      return false;
+    }
+    try {
+      await interaction.followUp({ ...options, ephemeral: options.ephemeral ?? true });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+}

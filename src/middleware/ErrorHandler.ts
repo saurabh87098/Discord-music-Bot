@@ -1,5 +1,6 @@
 import { AppError, PermissionError, ValidationError } from '@domain/errors/AppError.js';
 import { LoggerFactory } from '@infrastructure/logger/Logger.js';
+import { safeReplyOrEdit } from '@utils/DiscordValidation.js';
 import {
   type ChatInputCommandInteraction,
   type AutocompleteInteraction,
@@ -60,40 +61,7 @@ export class ErrorHandler {
     );
 
     const embed = ErrorHandler.mapErrorToEmbed(error);
-
-    try {
-      if (interaction.replied) {
-        await interaction.followUp({ embeds: [embed], ephemeral: true });
-      } else if (interaction.deferred) {
-        await interaction.editReply({ embeds: [embed] });
-      } else {
-        await interaction.reply({ embeds: [embed], ephemeral: true });
-      }
-    } catch (replyError: any) {
-      const code = replyError?.code ?? replyError?.status;
-      if (code === 40060) {
-        // Interaction was acknowledged on Discord's servers — attempt editReply / followUp fallback
-        try {
-          if (interaction.deferred || interaction.replied) {
-            await interaction.followUp({ embeds: [embed], ephemeral: true });
-          } else {
-            await interaction.editReply({ embeds: [embed] });
-          }
-        } catch {
-          logger.warn(
-            { command: commandName, errCode: code },
-            'Interaction already acknowledged (40060) — error response ignored',
-          );
-        }
-      } else if (code === 10062) {
-        logger.warn(
-          { command: commandName, errCode: code },
-          'Interaction expired (10062) — error response ignored',
-        );
-      } else {
-        logger.error({ err: replyError }, 'Failed to send error response to interaction');
-      }
-    }
+    await safeReplyOrEdit(interaction, { embeds: [embed] });
   }
 
   /**

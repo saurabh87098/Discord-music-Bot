@@ -15,6 +15,7 @@ import {
   buildAutocompleteChoicesFromHistory,
   AC_MAX_LENGTH,
   safeDeferReply,
+  safeReplyOrEdit,
 } from '@utils/DiscordValidation.js';
 import {
   SlashCommandBuilder,
@@ -146,7 +147,7 @@ export const command: SlashCommand = {
     const voiceChannel = member.voice.channel;
 
     if (!voiceChannel) {
-      await interaction.reply({
+      await safeReplyOrEdit(interaction, {
         embeds: [
           warnEmbed('Voice Channel Required', 'You must join a voice channel to play music.'),
         ],
@@ -161,7 +162,7 @@ export const command: SlashCommand = {
       !permissions?.has(PermissionsBitField.Flags.Connect) ||
       !permissions?.has(PermissionsBitField.Flags.Speak)
     ) {
-      await interaction.reply({
+      await safeReplyOrEdit(interaction, {
         embeds: [
           errorEmbed(
             'Missing Permissions',
@@ -178,7 +179,7 @@ export const command: SlashCommand = {
 
     const existingPlayer = musicService.getPlayerOrNull(interaction.guildId!);
     if (existingPlayer && existingPlayer.voiceChannelId !== voiceChannel.id) {
-      await interaction.reply({
+      await safeReplyOrEdit(interaction, {
         embeds: [
           warnEmbed(
             'Voice Channel Mismatch',
@@ -205,7 +206,7 @@ export const command: SlashCommand = {
         const playlist = await playlistService.getPlaylist(interaction.user.id, playlistName);
         const tracks = (playlist.tracks as any[]) || [];
         if (tracks.length === 0) {
-          await interaction.editReply({
+          await safeReplyOrEdit(interaction, {
             embeds: [warnEmbed('Empty Playlist', `The playlist **${playlistName}** is empty.`)],
           });
           return;
@@ -219,7 +220,7 @@ export const command: SlashCommand = {
 
         await musicService.playTracks(interaction, unresolvedTracks);
 
-        await interaction.editReply({
+        await safeReplyOrEdit(interaction, {
           embeds: [
             successEmbed(
               'Playlist Queued',
@@ -228,7 +229,7 @@ export const command: SlashCommand = {
           ],
         });
       } catch (err: any) {
-        await interaction.editReply({
+        await safeReplyOrEdit(interaction, {
           embeds: [warnEmbed('Failed to Play Playlist', err.message || 'An error occurred.')],
         });
       }
@@ -255,9 +256,9 @@ export const command: SlashCommand = {
           );
         }
 
-        await interaction.editReply({ embeds: [embed] });
+        await safeReplyOrEdit(interaction, { embeds: [embed] });
       } catch (err: any) {
-        await interaction.editReply({
+        await safeReplyOrEdit(interaction, {
           embeds: [
             errorEmbed('Failed to Play', err.message || 'An error occurred while loading tracks.'),
           ],
@@ -279,7 +280,7 @@ export const command: SlashCommand = {
       );
 
       if (searchResult.tracks.length === 0) {
-        await interaction.editReply({
+        await safeReplyOrEdit(interaction, {
           embeds: [errorEmbed('No Results', `No tracks found for \`${query}\`.`)],
         });
         return;
@@ -312,10 +313,13 @@ export const command: SlashCommand = {
 
       const actionRow = new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(selectMenu);
 
-      const response = await interaction.editReply({
+      await safeReplyOrEdit(interaction, {
         embeds: [embed],
         components: [actionRow],
       });
+
+      const response = await interaction.fetchReply().catch(() => null);
+      if (!response) return;
 
       const collector = response.createMessageComponentCollector({
         componentType: ComponentType.StringSelect,
@@ -345,12 +349,12 @@ export const command: SlashCommand = {
             `Loaded **[${selectedTrack.info.title}](${selectedTrack.info.uri})** — \`${formatMs(selectedTrack.info.duration)}\``,
           ).setFooter({ text: 'Phoenix Music' });
 
-          await interaction.editReply({
+          await safeReplyOrEdit(interaction, {
             embeds: [success],
             components: [],
           });
         } catch (err: any) {
-          await interaction.editReply({
+          await safeReplyOrEdit(interaction, {
             embeds: [errorEmbed('Failed to Play Selection', err.message || 'An error occurred.')],
             components: [],
           });
@@ -360,14 +364,14 @@ export const command: SlashCommand = {
 
       collector.on('end', async (_, reason) => {
         if (reason === 'time') {
-          await interaction.editReply({
+          await safeReplyOrEdit(interaction, {
             embeds: [warnEmbed('Search Timed Out', 'You did not select a track in time.')],
             components: [],
           });
         }
       });
     } catch (err: any) {
-      await interaction.editReply({
+      await safeReplyOrEdit(interaction, {
         embeds: [errorEmbed('Failed to Search', err.message || 'An error occurred during search.')],
       });
     }
