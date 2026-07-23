@@ -1,0 +1,38 @@
+services:
+  postgres:
+    ports: [] # Do not expose database ports to host in production
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 512M
+
+  redis:
+    ports: [] # Do not expose redis port to host in production
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
+
+  lavalink:
+    ports: [] # Do not expose lavalink port to host in production
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2G
+
+  phoenix:
+    ports:
+      - '3000:3000' # Expose Express REST API + WebSocket Server
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 1.5G
+    logging:
+      driver: 'json-file'
+      options:
+        max-size: '10m'
+        max-file: '10'

@@ -1,0 +1,186 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: phoenix-music
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: phoenix-config
+  namespace: phoenix-music
+data:
+  NODE_ENV: 'production'
+  BOT_STATUS: 'Phoenix Music 🎵'
+  LOG_LEVEL: 'info'
+  SHARD_COUNT: 'auto'
+  REDIS_HOST: 'phoenix-redis'
+  REDIS_PORT: '6379'
+  PORT: '3000'
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: phoenix-secrets
+  namespace: phoenix-music
+type: Opaque
+stringData:
+  DISCORD_TOKEN: 'YOUR_DISCORD_TOKEN_PLACEHOLDER'
+  DISCORD_CLIENT_ID: 'YOUR_CLIENT_ID_PLACEHOLDER'
+  DATABASE_URL: 'postgresql://phoenix:phoenix_password@phoenix-postgres:5432/phoenix_db?schema=public'
+  REDIS_PASSWORD: 'YOUR_REDIS_PASSWORD_PLACEHOLDER'
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: phoenix-backups-pvc
+  namespace: phoenix-music
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: phoenix-bot
+  namespace: phoenix-music
+  labels:
+    app: phoenix-bot
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: phoenix-bot
+  template:
+    metadata:
+      labels:
+        app: phoenix-bot
+    spec:
+      containers:
+        - name: bot
+          image: phoenix-music-bot:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 3000
+              name: metrics-api
+          envFrom:
+            - configMapRef:
+                name: phoenix-config
+            - secretRef:
+                name: phoenix-secrets
+          resources:
+            limits:
+              cpu: '1.5'
+              memory: 1.5Gi
+            requests:
+              cpu: '500m'
+              memory: 512Mi
+          volumeMounts:
+            - name: backup-volume
+              mountPath: /app/backups
+          healthCheck:
+            httpGet:
+              path: /api/v1/health
+              port: 3000
+            initialDelaySeconds: 30
+            periodSeconds: 20
+      volumes:
+        - name: backup-volume
+          persistentVolumeClaim:
+            claimName: phoenix-backups-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: phoenix-service
+  namespace: phoenix-music
+spec:
+  selector:
+    app: phoenix-bot
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 3000
+  type: ClusterIP
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: phoenix-ingress
+  namespace: phoenix-music
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: 'true'
+spec:
+  rules:
+    - host: dashboard.phoenix-music.bot
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: phoenix-service
+                port:
+                  number: 80
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: phoenix-hpa
+  namespace: phoenix-music
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: phoenix-bot
+  minReplicas: 1
+  maxReplicas: 5
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 75
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: phoenix-pdb
+  namespace: phoenix-music
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: phoenix-bot
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: phoenix-netpolicy
+  namespace: phoenix-music
+spec:
+  podSelector:
+    matchLabels:
+      app: phoenix-bot
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+      ports:
+        - protocol: TCP
+          port: 3000
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0

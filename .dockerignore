@@ -1,0 +1,42 @@
+# ── Node ──────────────────────────────────────────────────────────────────────
+node_modules/
+
+# ── Local build artifacts (Docker compiles its own dist/ inside builder stage) ─
+dist/
+
+# ── Environment secrets — NEVER send to Docker daemon ─────────────────────────
+.env
+.env.local
+.env.*.local
+
+# ── Development-only tooling (not needed inside Docker build context) ──────────
+eslint.config.js
+.eslintrc*
+.prettierrc*
+.husky/
+.lintstagedrc*
+commitlint.config*
+
+# ── Git internals ──────────────────────────────────────────────────────────────
+.git/
+.gitignore
+
+# ── Logs ───────────────────────────────────────────────────────────────────────
+*.log
+logs/
+
+# ── Editor & OS artefacts ──────────────────────────────────────────────────────
+.DS_Store
+.idea/
+.vscode/
+
+# ── Test files ─────────────────────────────────────────────────────────────────
+**/*.test.ts
+**/*.spec.ts
+tests/
+coverage/
+
+# ── Documentation & CI (not needed to build the image) ────────────────────────
+docs/
+.github/
+kubernetes/

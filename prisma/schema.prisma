@@ -1,0 +1,230 @@
+// ============================================================
+//  Phoenix — Prisma Schema
+//  Database: PostgreSQL
+//  ORM: Prisma
+// ============================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ── Guild ─────────────────────────────────────────────────────────────────────
+
+model Guild {
+  id        String   @id @default(cuid())
+  discordId String   @unique @map("discord_id")
+  name      String
+  iconUrl   String?  @map("icon_url")
+  ownerId   String   @map("owner_id")
+  locale    String   @default("en-US")
+  prefix    String   @default("!")
+  isActive  Boolean  @default(true) @map("is_active")
+
+  /// JSON blob for guild-specific settings
+  /// Shape defined by GuildSettings interface in domain layer
+  settings Json @default("{}")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  guildUsers GuildUser[]
+
+  @@index([discordId])
+  @@index([isActive])
+  @@map("guilds")
+}
+
+// ── User ──────────────────────────────────────────────────────────────────────
+
+model User {
+  id            String   @id @default(cuid())
+  discordId     String   @unique @map("discord_id")
+  username      String
+  displayName   String?  @map("display_name")
+  avatarUrl     String?  @map("avatar_url")
+  isBlacklisted Boolean  @default(false) @map("is_blacklisted")
+  blacklistReason String? @map("blacklist_reason")
+
+  /// JSON blob for user preferences
+  /// Shape defined by UserPreferences interface in domain layer
+  preferences Json @default("{}")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  guildUsers      GuildUser[]
+  playlists       Playlist[]
+  searchHistories SearchHistory[]
+  favorites       UserFavorite[]
+  listeningHistory ListeningHistory[]
+  eqPresets       EqualizerPreset[]
+  sessions        DashboardSession[]
+
+  @@index([discordId])
+  @@index([isBlacklisted])
+  @@map("users")
+}
+
+// ── Playlist ──────────────────────────────────────────────────────────────────
+
+model Playlist {
+  id          String   @id @default(cuid())
+  name        String
+  userId      String   @map("user_id")
+  tracks      Json     @default("[]") // array of serialized tracks
+  isPublic    Boolean  @default(false) @map("is_public")
+  isFavorite  Boolean  @default(false) @map("is_favorite")
+  artworkUrl  String?  @map("artwork_url")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  user        User     @relation(fields: [userId], references: [discordId], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([isPublic])
+  @@map("playlists")
+}
+
+// ── SearchHistory ─────────────────────────────────────────────────────────────
+
+model SearchHistory {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  query     String
+  type      String   @default("search") // "search" | "played"
+  isPinned  Boolean  @default(false) @map("is_pinned")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user      User     @relation(fields: [userId], references: [discordId], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("search_histories")
+}
+
+// ── GuildUser (Join Table) ────────────────────────────────────────────────────
+
+model GuildUser {
+  id        String   @id @default(cuid())
+  guildId   String   @map("guild_id")
+  userId    String   @map("user_id")
+  roles     String[] @default([])
+  joinedAt  DateTime @default(now()) @map("joined_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  guild Guild @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([guildId, userId])
+  @@index([guildId])
+  @@index([userId])
+  @@map("guild_users")
+}
+
+// ── GuildSettings ─────────────────────────────────────────────────────────────
+
+model GuildSettings {
+  id              String   @id @default(cuid())
+  guildId         String   @unique @map("guild_id")
+  defaultVolume   Int      @default(80) @map("default_volume")
+  preferredSource String   @default("youtube") @map("preferred_source")
+  defaultAutoplay Boolean  @default(false) @map("default_autoplay")
+  defaultLoop     String   @default("off") @map("default_loop")
+  autoReconnect   Boolean  @default(true) @map("auto_reconnect")
+  preferredEQ     String?  @map("preferred_eq")
+  preferredFilters Json    @default("[]") @map("preferred_filters")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@map("guild_settings")
+}
+
+// ── UserFavorite ──────────────────────────────────────────────────────────────
+
+model UserFavorite {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  type      String   @default("track") // "track" | "album" | "playlist" | "artist"
+  query     String   // The search term, URI, or ID
+  title     String   // Display title
+  author    String?  // Artist / creator
+  duration  Int?     // Song duration (ms)
+  artworkUrl String? @map("artwork_url")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user      User     @relation(fields: [userId], references: [discordId], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("user_favorites")
+}
+
+// ── ListeningHistory ──────────────────────────────────────────────────────────
+
+model ListeningHistory {
+  id         String   @id @default(cuid())
+  userId     String   @map("user_id")
+  trackTitle String   @map("track_title")
+  author     String
+  durationMs Int      @map("duration_ms")
+  playedAt   DateTime @default(now()) @map("played_at")
+
+  user       User     @relation(fields: [userId], references: [discordId], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([playedAt])
+  @@map("listening_history")
+}
+
+// ── EqualizerPreset ───────────────────────────────────────────────────────────
+
+model EqualizerPreset {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  name      String
+  bands     Json     @default("[]") // array of { band: number, gain: number }
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user      User     @relation(fields: [userId], references: [discordId], onDelete: Cascade)
+
+  @@unique([userId, name])
+  @@index([userId])
+  @@map("equalizer_presets")
+}
+
+// ── PremiumSubscription ───────────────────────────────────────────────────────
+
+model PremiumSubscription {
+  id         String   @id @default(cuid())
+  targetId   String   @unique @map("target_id") // userId or guildId
+  targetType String   @map("target_type") // "user" | "guild"
+  tier       String   @default("premium") // "premium" | "gold"
+  expiresAt  DateTime @map("expires_at")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([targetId])
+  @@map("premium_subscriptions")
+}
+
+// ── DashboardSession ──────────────────────────────────────────────────────────
+
+model DashboardSession {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String   @map("user_id")
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user      User     @relation(fields: [userId], references: [discordId], onDelete: Cascade)
+
+  @@index([token])
+  @@index([userId])
+  @@map("dashboard_sessions")
+}
+

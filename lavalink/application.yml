@@ -1,0 +1,100 @@
+# ============================================================
+#  Phoenix — Lavalink v4 Server Configuration
+# ============================================================
+
+server:
+  port: 2333
+  address: 0.0.0.0
+  http2:
+    enabled: false
+
+lavalink:
+  plugins:
+    # Upgrade to latest confirmed working version (1.18.1 is what the server already sees)
+    - dependency: 'dev.lavalink.youtube:youtube-plugin:1.18.1'
+      repository: 'https://maven.lavalink.dev/releases'
+
+  server:
+    password: 'youshallnotpass'
+    sources:
+      youtube: false # disabled — youtube-source plugin takes over
+      soundcloud: true
+      http: true # required for radio / internet archive streams
+      bandcamp: false
+      twitch: false
+      vimeo: false
+      local: false
+
+    filters:
+      volume: true
+      equalizer: true
+      karaoke: true
+      timescale: true
+      tremolo: true
+      vibrato: true
+      distortion: true
+      rotation: true
+      channelMix: true
+      lowPass: true
+
+    bufferDurationMs: 800
+    frameBufferDurationMs: 5000
+    opusEncodingQuality: 10
+    resamplingQuality: MEDIUM
+    trackStuckThresholdMs: 10000
+    useSeekGhosting: true
+    youtubePlaylistLoadLimit: 6
+    playerUpdateInterval: 5
+    youtubeSearchEnabled: true
+    soundcloudSearchEnabled: true
+    gc-warnings: true
+
+# ── YouTube Source Plugin Configuration ──────────────────────────────────────
+# Config key must be nested under top-level "plugins:" for the plugin to read it
+plugins:
+  youtube:
+    enabled: true
+    allowSearch: true
+    allowDirectVideoIds: true
+    allowDirectPlaylistIds: true
+    # Client identifiers verified against youtube-plugin 1.18.1 startup log.
+    # Internal names after resolution: WEB, WEB_REMIX, TVHTML5, WEB_EMBEDDED_PLAYER, ANDROID_VR
+    # M_WEB and TVHTML5EMBEDDED were removed — both are unrecognised by this
+    # plugin version and produce WARN 'Failed to resolve X into a Client' on startup.
+    clients:
+      - WEB
+      - MUSIC
+      - TV
+      - WEBEMBEDDED
+      - ANDROID_VR
+    # Uncomment below and add tokens to enable OAuth (helps with rate limits)
+    # oauth:
+    #   enabled: false
+    #   accessToken: ""
+    #   refreshToken: ""
+
+metrics:
+  prometheus:
+    enabled: false
+    endpoint: /metrics
+
+sentry:
+  dsn: ''
+  environment: ''
+
+logging:
+  file:
+    path: ./logs/lavalink.log
+  level:
+    root: INFO
+    lavalink: INFO
+    # Enable YouTube plugin debug to see which client is serving each stream.
+    # Set to INFO in production once stable; use DEBUG only when diagnosing.
+    dev.lavalink.youtube: INFO
+  request:
+    enabled: true
+    includeClientInfo: true
+    includeHeaders: false
+    includeQueryString: true
+    includePayload: true
+    maxPayloadLength: 10000
