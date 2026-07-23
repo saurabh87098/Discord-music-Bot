@@ -13,11 +13,15 @@
 
 import { LoggerFactory } from '@infrastructure/logger/Logger.js';
 import { truncate } from '@music/utils/TrackUtils.js';
+import { warnEmbed } from '@utils/embed.js';
 import {
   ActionRowBuilder,
   StringSelectMenuBuilder,
+  PermissionsBitField,
   type StringSelectMenuOptionBuilder,
   type ChatInputCommandInteraction,
+  type VoiceBasedChannel,
+  type EmbedBuilder,
 } from 'discord.js';
 import type { Track } from 'lavalink-client';
 
@@ -485,4 +489,53 @@ export async function safeReplyOrEdit(
       return false;
     }
   }
+}
+
+export interface PermissionCheckResult {
+  hasPermissions: boolean;
+  missingPermissions: string[];
+  embed?: EmbedBuilder;
+}
+
+/**
+ * Checks whether the bot has all required permissions in the target voice channel.
+ * Returns missing permissions and a user-friendly warning embed with instructions.
+ */
+export function checkBotVoicePermissions(
+  voiceChannel: VoiceBasedChannel,
+  botUserId: string,
+): PermissionCheckResult {
+  const permissions = voiceChannel.permissionsFor(botUserId);
+  const missing: string[] = [];
+
+  if (!permissions?.has(PermissionsBitField.Flags.ViewChannel)) {
+    missing.push('View Channel (`ViewChannel`)');
+  }
+  if (!permissions?.has(PermissionsBitField.Flags.Connect)) {
+    missing.push('Connect to Voice (`Connect`)');
+  }
+  if (!permissions?.has(PermissionsBitField.Flags.Speak)) {
+    missing.push('Speak / Transmit Audio (`Speak`)');
+  }
+
+  if (missing.length === 0) {
+    return { hasPermissions: true, missingPermissions: [] };
+  }
+
+  const description = [
+    `I am missing required permissions to play music in <#${voiceChannel.id}>:`,
+    '',
+    ...missing.map((perm) => `❌ **${perm}**`),
+    '',
+    '**How to Fix:**',
+    `Please ask a server administrator to grant these permissions to the bot role in <#${voiceChannel.id}> channel settings.`,
+  ].join('\n');
+
+  const embed = warnEmbed('Missing Voice Permissions', description);
+
+  return {
+    hasPermissions: false,
+    missingPermissions: missing,
+    embed,
+  };
 }

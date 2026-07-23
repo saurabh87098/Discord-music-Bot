@@ -1,9 +1,23 @@
 import type { BotEvent } from '@bot-types/Event.js';
 import { env } from '@config/env.js';
 import { LoggerFactory } from '@infrastructure/logger/Logger.js';
-import { ActivityType } from 'discord.js';
+import { ActivityType, PermissionsBitField } from 'discord.js';
 
 const logger = LoggerFactory.getLogger('Event:ready');
+
+// Required permissions for full bot functionality:
+// ViewChannel, SendMessages, EmbedLinks, AttachFiles, ReadMessageHistory, UseExternalEmojis, Connect, Speak, UseVAD
+const REQUIRED_PERMISSIONS = [
+  PermissionsBitField.Flags.ViewChannel,
+  PermissionsBitField.Flags.SendMessages,
+  PermissionsBitField.Flags.EmbedLinks,
+  PermissionsBitField.Flags.AttachFiles,
+  PermissionsBitField.Flags.ReadMessageHistory,
+  PermissionsBitField.Flags.UseExternalEmojis,
+  PermissionsBitField.Flags.Connect,
+  PermissionsBitField.Flags.Speak,
+  PermissionsBitField.Flags.UseVAD,
+];
 
 export const event: BotEvent<'ready'> = {
   name: 'ready',
@@ -32,28 +46,13 @@ export const event: BotEvent<'ready'> = {
 
     logger.info({ status: env.BOT_STATUS }, 'Bot presence set');
 
-    // ── IMPORTANT: Slash commands are NOT registered here. ──────────────────
-    //
-    // Previously this handler called both:
-    //   client.application.commands.set()   → global registration
-    //   devGuild.commands.set()             → guild registration
-    //
-    // Combined with `npm run commands:deploy` in dev.sh (also guild-scoped),
-    // this produced THREE registrations → every command appeared 3× in Discord.
-    //
-    // Slash commands are now deployed exclusively via:
-    //   npm run commands:deploy     (scripts/deploy-commands.ts)
-    //
-    // That script registers to ONE scope only (guild if DISCORD_GUILD_ID is
-    // set, otherwise global). dev.sh calls it once before the bot starts.
-    // Never register commands inside the ready event.
-    // ────────────────────────────────────────────────────────────────────────
+    // Calculate exact permission bitfield for invite URL
+    const permBitfield = new PermissionsBitField(REQUIRED_PERMISSIONS).bitfield.toString();
+    const inviteUrl = `https://discord.com/api/oauth2/authorize?client_id=${client.user.id}&permissions=${permBitfield}&scope=bot%20applications.commands`;
 
-    // Print invite URL for convenience
-    const inviteUrl = `https://discord.com/api/oauth2/authorize?client_id=${client.user.id}&permissions=3491328&scope=bot%20applications.commands`;
     logger.info(
-      { inviteUrl },
-      '🔗 Bot Invite URL (ensure both bot and applications.commands scopes are checked)',
+      { inviteUrl, permissions: permBitfield },
+      '🔗 Bot Invite URL (requests View Channel, Connect, Speak, Embed Links, and commands scope)',
     );
   },
 };

@@ -16,6 +16,7 @@ import {
   AC_MAX_LENGTH,
   safeDeferReply,
   safeReplyOrEdit,
+  checkBotVoicePermissions,
 } from '@utils/DiscordValidation.js';
 import {
   SlashCommandBuilder,
@@ -156,19 +157,11 @@ export const command: SlashCommand = {
       return;
     }
 
-    // Check voice channel connect/speak permissions
-    const permissions = voiceChannel.permissionsFor(interaction.client.user);
-    if (
-      !permissions?.has(PermissionsBitField.Flags.Connect) ||
-      !permissions?.has(PermissionsBitField.Flags.Speak)
-    ) {
+    // Check voice channel permissions (ViewChannel, Connect, Speak)
+    const permCheck = checkBotVoicePermissions(voiceChannel, interaction.client.user.id);
+    if (!permCheck.hasPermissions) {
       await safeReplyOrEdit(interaction, {
-        embeds: [
-          errorEmbed(
-            'Missing Permissions',
-            `I do not have permission to Connect or Speak in <#${voiceChannel.id}>.`,
-          ),
-        ],
+        embeds: [permCheck.embed!],
         ephemeral: true,
       });
       return;
