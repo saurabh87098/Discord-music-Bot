@@ -12,6 +12,8 @@ import {
   ComponentType,
 } from 'discord.js';
 
+import { safeDeferReply } from '@utils/DiscordValidation.js';
+
 export const command: SlashCommand = {
   data: new SlashCommandBuilder()
     .setName('lyrics')
@@ -26,7 +28,7 @@ export const command: SlashCommand = {
   },
 
   async execute(interaction: ChatInputCommandInteraction, container): Promise<void> {
-    await interaction.deferReply();
+    await safeDeferReply(interaction);
 
     const lyricsService = container.resolve<LyricsService>(TOKENS.LyricsService);
     const musicService = container.resolve<MusicService>(TOKENS.MusicService);

@@ -14,6 +14,7 @@ import {
   buildAutocompleteChoicesFromTracks,
   buildAutocompleteChoicesFromHistory,
   AC_MAX_LENGTH,
+  safeDeferReply,
 } from '@utils/DiscordValidation.js';
 import {
   SlashCommandBuilder,
@@ -194,7 +195,7 @@ export const command: SlashCommand = {
 
     // CRITICAL: Defer IMMEDIATELY — Discord's 3-second window begins the moment the interaction
     // is received. Any DB call, Redis call, or network call before deferReply() risks expiry.
-    await interaction.deferReply();
+    await safeDeferReply(interaction);
 
     // Check if query is a personal playlist shortcut
     if (query.startsWith('playlist:')) {

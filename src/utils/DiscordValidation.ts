@@ -17,6 +17,7 @@ import {
   ActionRowBuilder,
   StringSelectMenuBuilder,
   type StringSelectMenuOptionBuilder,
+  type ChatInputCommandInteraction,
 } from 'discord.js';
 import type { Track } from 'lavalink-client';
 
@@ -416,5 +417,26 @@ export function validateDiscordPayload(
         }
       }
     }
+  }
+}
+
+/**
+ * Safely call interaction.deferReply() ignoring 40060 and 10062 errors.
+ * Guarantees that deferReply() never throws when Discord API already acknowledged the interaction.
+ */
+export async function safeDeferReply(
+  interaction: ChatInputCommandInteraction,
+  options?: { ephemeral?: boolean },
+): Promise<boolean> {
+  if (interaction.deferred || interaction.replied) return true;
+  try {
+    await interaction.deferReply(options);
+    return true;
+  } catch (err: any) {
+    const code = err?.code ?? err?.status;
+    if (code === 40060 || code === 10062) {
+      return false;
+    }
+    throw err;
   }
 }

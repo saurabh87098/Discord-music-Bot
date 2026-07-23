@@ -63,19 +63,36 @@ export class ErrorHandler {
 
     try {
       if (interaction.replied) {
-        // Interaction already replied — append a follow-up ephemeral message
         await interaction.followUp({ embeds: [embed], ephemeral: true });
       } else if (interaction.deferred) {
-        // Interaction was deferred (deferReply() called) but not yet replied.
-        // Must use editReply() to fulfil the deferred message, not followUp().
-        // Using followUp() here would leave "Bot is thinking..." visible permanently.
         await interaction.editReply({ embeds: [embed] });
       } else {
-        // Interaction not yet acknowledged — use a fresh ephemeral reply
         await interaction.reply({ embeds: [embed], ephemeral: true });
       }
-    } catch (replyError) {
-      logger.error({ err: replyError }, 'Failed to send error response to interaction');
+    } catch (replyError: any) {
+      const code = replyError?.code ?? replyError?.status;
+      if (code === 40060) {
+        // Interaction was acknowledged on Discord's servers — attempt editReply / followUp fallback
+        try {
+          if (interaction.deferred || interaction.replied) {
+            await interaction.followUp({ embeds: [embed], ephemeral: true });
+          } else {
+            await interaction.editReply({ embeds: [embed] });
+          }
+        } catch {
+          logger.warn(
+            { command: commandName, errCode: code },
+            'Interaction already acknowledged (40060) — error response ignored',
+          );
+        }
+      } else if (code === 10062) {
+        logger.warn(
+          { command: commandName, errCode: code },
+          'Interaction expired (10062) — error response ignored',
+        );
+      } else {
+        logger.error({ err: replyError }, 'Failed to send error response to interaction');
+      }
     }
   }
 
