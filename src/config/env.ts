@@ -1,3 +1,6 @@
+// Load .env here so it is read before validation, even when the bundler
+// orders this module ahead of the entry point's own dotenv import.
+import 'dotenv/config';
 import { z } from 'zod';
 
 // ── Environment schema ────────────────────────────────────────────────────────
