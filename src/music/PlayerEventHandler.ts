@@ -353,7 +353,7 @@ export class PlayerEventHandler {
     }
 
     // Ensure session ID is initialized and synced
-    let sessionId = player.get('playbackSessionId');
+    let sessionId = player.get<string | undefined>('playbackSessionId');
     if (!sessionId) {
       sessionId = `session_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
       player.set('playbackSessionId', sessionId);

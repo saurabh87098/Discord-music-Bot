@@ -59,7 +59,7 @@ export class MusicEmbeds {
     });
 
     // Resolve custom active filter details
-    const activeFilter = player.get('activeFilter') || 'none';
+    const activeFilter = player.get<string | undefined>('activeFilter') || 'none';
     const filterLabels: Record<string, string> = {
       bassboost: 'Bassboost 🔊',
       nightcore: 'Nightcore ⚡',
@@ -68,7 +68,7 @@ export class MusicEmbeds {
     };
     const activeFilterLabel = filterLabels[activeFilter] || 'None';
 
-    const activeEQ = player.get('activeEQ') || 'none';
+    const activeEQ = player.get<string | undefined>('activeEQ') || 'none';
     const eqLabels: Record<string, string> = {
       rock: 'Rock 🎸',
       pop: 'Pop 🎤',
@@ -190,8 +190,8 @@ export class MusicEmbeds {
    * Returns the select-menu rows for filter and EQ/speed control.
    */
   static controlMenus(player: Player): ActionRowBuilder<StringSelectMenuBuilder>[] {
-    const activeFilter = player.get('activeFilter') || 'none';
-    const activeEQ = player.get('activeEQ') || 'none';
+    const activeFilter = player.get<string | undefined>('activeFilter') || 'none';
+    const activeEQ = player.get<string | undefined>('activeEQ') || 'none';
     const activeSpeedRaw = player.get('activeSpeed');
     const activeSpeed = typeof activeSpeedRaw === 'number' ? activeSpeedRaw : 1.0;
 
